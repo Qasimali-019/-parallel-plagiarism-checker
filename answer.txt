@@ -1,0 +1,10 @@
+doc_000.txt vs doc_100.txt
+doc_001.txt vs doc_101.txt
+doc_002.txt vs doc_102.txt
+doc_003.txt vs doc_103.txt
+doc_004.txt vs doc_104.txt
+doc_005.txt vs doc_105.txt
+doc_006.txt vs doc_106.txt
+doc_007.txt vs doc_107.txt
+doc_008.txt vs doc_108.txt
+doc_009.txt vs doc_109.txt
