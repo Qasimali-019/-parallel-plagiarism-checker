@@ -1,0 +1,23 @@
+# generated test data
+data/
+data2/
+
+# user uploads from the web dashboard
+uploads/
+
+# compiled binaries (rebuild from source)
+checker_seq
+checker_omp
+checker_mpi
+*.o
+*.exe
+
+# python
+__pycache__/
+*.pyc
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

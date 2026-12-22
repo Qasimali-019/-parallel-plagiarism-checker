@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Similarity Checker</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #121528;
+  --bg-2: #0e1122;
+  --rail: #13162b;
+  --card: #10132a;
+  --card-2: #161a33;
+  --line: #262b4a;
+  --line-soft: #1d2140;
+  --gold-line: rgba(214, 170, 72, .28);
+  --text: #f3f4fa;
+  --text-2: #a6a9c6;
+  --text-3: #6d7194;
+  --orange: #f59e0b;
+  --orange-2: #fbbf24;
+  --teal: #0e9fb8;
+  --purple: #8b5cf6;
+  --violet: #6366f1;
+  --green: #34d399;
+  --green-bg: rgba(16, 185, 129, .12);
+  --amber: #fbbf24;
+  --amber-bg: rgba(245, 158, 11, .12);
+  --red: #fb7185;
+  --red-bg: rgba(244, 63, 94, .13);
+  /* series (validated dark steps) */
+  --s-seq: #338ced;
+  --s-omp: #e76624;
+  --s-mpi: #00a888;
+  --hl: rgba(251, 191, 36, .22);
+  --hl-active: rgba(251, 191, 36, .55);
+  --serif: "Playfair Display", "DM Serif Display", Georgia, "Times New Roman", serif;
+  --sans: "Nunito Sans", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------------- shell ---------------- */
+.rail {
+  position: fixed; inset: 0 auto 0 0; width: 72px; background: var(--rail);
+  border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; align-items: center;
+  padding: 18px 0; gap: 6px; z-index: 20;
+}
+.rail .logo {
+  width: 40px; height: 40px; border-radius: 12px; margin-bottom: 18px;
+  background: linear-gradient(135deg, var(--orange), #d97706); display: grid; place-items: center;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, .25);
+}
+.rail .logo svg { width: 20px; height: 20px; }
+.rail-btn {
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid transparent; background: none;
+  display: grid; place-items: center; cursor: pointer; color: var(--text-3); position: relative;
+}
+.rail-btn svg { width: 20px; height: 20px; }
+.rail-btn:hover { color: var(--text); background: var(--card-2); }
+.rail-btn.on { color: var(--orange-2); background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .35); }
+.rail-btn .tip {
+  position: absolute; left: 54px; background: var(--card-2); border: 1px solid var(--line); color: var(--text);
+  font-size: 12px; padding: 4px 9px; border-radius: 7px; white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translateX(-4px); transition: all .12s;
+}
+.rail-btn:hover .tip { opacity: 1; transform: none; }
+.rail .sep { width: 36px; height: 1px; background: var(--line-soft); margin: 10px 0; }
+.rail .spacer { flex: 1; }
+.rail .badge-dot { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+
+.topbar {
+  height: 76px; margin-left: 72px; border-bottom: 1px solid var(--line-soft);
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 40px;
+  background: rgba(18, 21, 40, .85); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 15;
+}
+.pill-chip {
+  font-size: 12.5px; color: var(--text-2); border: 1px solid var(--line); background: var(--card);
+  border-radius: 10px; padding: 7px 12px; display: inline-flex; align-items: center; gap: 7px;
+}
+.pill-chip .d { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+.pill-chip .d.ok { background: var(--green); } .pill-chip .d.no { background: var(--red); }
+.btn {
+  border: 0; border-radius: 10px; padding: 10px 18px; cursor: pointer; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: filter .15s, transform .06s;
+}
+.btn:active { transform: scale(.98); }
+.btn:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .6; cursor: progress; filter: none; }
+.btn svg { width: 16px; height: 16px; }
+.btn-orange { background: var(--orange); color: #1a1205; box-shadow: 0 6px 20px rgba(245, 158, 11, .25); }
+.btn-teal { background: var(--teal); color: #fff; }
+.btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+.btn-sm { padding: 6px 12px; font-size: 12.5px; border-radius: 8px; }
+.spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+main { margin-left: 72px; padding: 34px 48px 60px; max-width: 1560px; }
+@media (max-width: 900px) { main { padding: 24px 18px 48px; } .topbar { padding: 0 18px; } }
+h1.welcome { font-family: var(--serif); font-size: 34px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+.sub { color: var(--text-2); margin: 2px 0 26px; }
+
+/* ---------------- stat cards ---------------- */
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+@media (max-width: 1100px) { .grid-3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+.stat {
+  background: var(--card); border: 1px solid var(--gold-line); border-radius: 16px;
+  padding: 26px 24px; display: flex; gap: 18px; align-items: flex-start; min-height: 128px;
+}
+.tile {
+  width: 52px; height: 52px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0;
+  border: 1px solid var(--line);
+}
+.tile svg { width: 24px; height: 24px; }
+.tile.blue { background: rgba(99, 102, 241, .14); color: #a5b4fc; }
+.tile.green { background: rgba(16, 185, 129, .13); color: #6ee7b7; }
+.tile.pink { background: rgba(236, 72, 153, .13); color: #f9a8d4; }
+.tile.amber { background: rgba(245, 158, 11, .13); color: #fcd34d; }
+.tile.violet { background: rgba(139, 92, 246, .16); color: #c4b5fd; }
+.tile.cyan { background: rgba(14, 159, 184, .15); color: #67e8f9; }
+.cap { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 800; color: var(--text); }
+.big { font-size: 34px; font-weight: 800; line-height: 1.15; margin: 4px 0 2px; letter-spacing: -.01em; }
+.big small { font-size: 16px; font-weight: 700; margin-left: 4px; color: var(--text-2); }
+.desc { font-size: 13px; color: var(--text-2); }
+
+.hero {
+  border-radius: 16px; padding: 26px 28px; display: flex; gap: 20px; align-items: flex-start;
+  position: relative; overflow: hidden; min-height: 150px;
+}
+.hero.purple { background: linear-gradient(120deg, #24186a 0%, #2e1a7a 55%, #3a2192 100%); border: 1px solid #5b45d6; }
+.hero.gold { background: linear-gradient(120deg, #3a2a0b 0%, #6b4a0e 55%, #b07d12 100%); border: 1px solid #c8961f; }
+.hero .tile { width: 58px; height: 58px; border: 0; }
+.hero.purple .tile { background: rgba(255, 255, 255, .12); color: #ddd6fe; }
+.hero.gold .tile { background: #e9b44a; color: #3a2a0b; }
+.hero .big { font-size: 38px; }
+.hero .trend { font-size: 13px; color: rgba(255, 255, 255, .8); display: flex; gap: 6px; align-items: center; }
+.hero .trend b { font-weight: 700; }
+.hero .trend .up { color: #86efac; } .hero .trend .down { color: #fda4af; }
+.hero svg.spark { position: absolute; right: 0; bottom: 0; width: 55%; height: 70px; pointer-events: none; }
+.hero .corner {
+  position: absolute; top: 22px; right: 22px; width: 36px; height: 36px; border-radius: 9px;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .15); display: grid; place-items: center; color: #fff;
+}
+.hero .corner svg { width: 15px; height: 15px; }
+
+.row-gap { height: 20px; }
+.showing { display: flex; align-items: center; justify-content: space-between; margin: 34px 0 18px; color: var(--text-2); gap: 12px; flex-wrap: wrap; }
+.showing b { color: var(--text); }
+
+/* ---------------- panels ---------------- */
+.panel {
+  border-radius: 18px; border: 1px solid var(--line);
+  background: radial-gradient(120% 80% at 50% -10%, #251f5e 0%, rgba(37, 31, 94, 0) 60%), linear-gradient(180deg, #17163d, #0f1129);
+  padding: 26px 28px; margin-bottom: 26px;
+}
+.panel-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
+.panel-head .tile { width: 46px; height: 46px; border: 0; }
+.panel-head .tile.grad-blue { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+.panel-head .tile.grad-sky { background: linear-gradient(135deg, #0ea5e9, #3b82f6); color: #fff; }
+.panel-head .tile.grad-pink { background: linear-gradient(135deg, #a855f7, #ec4899); color: #fff; }
+.panel-head .tile.grad-orange { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; }
+.panel-head h2 { font-family: var(--serif); font-size: 22px; margin: 0; font-weight: 700; }
+.panel-head p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+.panel-head p b { color: #c4b5fd; }
+.panel-head .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+/* config */
+.config { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+@media (max-width: 1100px) { .config { grid-template-columns: 1fr; } }
+.box { background: rgba(10, 12, 30, .55); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 11px; padding: 4px; margin: 10px 0 20px; }
+.seg button {
+  border: 0; background: none; padding: 9px 0; border-radius: 8px; cursor: pointer; color: var(--text-2);
+  display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; font-size: 13px;
+}
+.seg button i { width: 8px; height: 8px; border-radius: 2px; }
+.seg button.on { background: var(--card-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 22px; }
+@media (max-width: 600px) { .fields { grid-template-columns: 1fr; } }
+.field-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: var(--text-2); }
+.field-head .val { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hint { font-size: 11.5px; color: var(--text-3); margin-top: 3px; }
+input[type=range] { width: 100%; appearance: none; background: transparent; height: 18px; margin: 0; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--purple) var(--p, 50%), var(--line) var(--p, 50%)); }
+input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--purple); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: #fff; border: 3px solid var(--purple); cursor: pointer; }
+input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 3px solid var(--purple); }
+select { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); }
+details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+summary { cursor: pointer; list-style: none; color: var(--text-2); font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; } details[open] summary::after { content: "–"; }
+details[open] summary { margin-bottom: 14px; }
+.cmd { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); margin-top: 16px; word-break: break-all; }
+
+.drop {
+  border: 1.5px dashed var(--line); border-radius: 12px; padding: 22px 14px; text-align: center;
+  color: var(--text-2); font-size: 13px; transition: all .15s; margin-top: 12px;
+}
+.drop.over { border-color: var(--orange); background: rgba(245, 158, 11, .06); color: var(--text); }
+.drop svg { width: 26px; height: 26px; color: var(--orange-2); display: block; margin: 0 auto 6px; }
+.drop label { color: var(--orange-2); font-weight: 700; cursor: pointer; }
+.drop input { display: none; }
+.ds-meta { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--text-3); }
+.ds-meta button { border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 12px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.ds-meta button:hover { color: var(--red); }
+.progress { height: 4px; border-radius: 2px; background: var(--line); margin-top: 10px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--orange), var(--purple)); transition: width .2s; }
+
+/* ---------------- tables ---------------- */
+.table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+table.t { width: 100%; border-collapse: collapse; }
+table.t th {
+  text-align: left; font-weight: 700; font-size: 14px; color: var(--text); padding: 16px 18px;
+  border-bottom: 1px solid var(--line); background: var(--card); white-space: nowrap;
+}
+table.t td { padding: 15px 18px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; font-size: 13.5px; }
+table.t tbody tr { transition: background .12s; }
+table.t tbody tr.clickable { cursor: pointer; }
+table.t tbody tr:hover { background: rgba(255, 255, 255, .025); }
+table.t tbody tr:last-child td { border-bottom: 0; }
+table.t .r { text-align: right; }
+.who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.who b { display: block; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; font-size: 14px; }
+.who span { color: var(--text-2); font-size: 13px; }
+.av {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  font-weight: 800; font-size: 12.5px; color: #fff; letter-spacing: .02em;
+}
+.av-stack { display: flex; gap: 6px; }
+.status {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px;
+  font-weight: 700; font-size: 13px; white-space: nowrap;
+}
+.status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status.green { background: var(--green-bg); color: var(--green); }
+.status.amber { background: var(--amber-bg); color: var(--amber); }
+.status.red { background: var(--red-bg); color: var(--red); }
+.status.grey { background: rgba(255, 255, 255, .05); color: var(--text-3); }
+.strong-cell b { display: block; font-weight: 800; font-size: 13.5px; }
+.strong-cell span { color: var(--text-2); font-size: 12.5px; }
+.more { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #c084fc; text-transform: uppercase; margin-top: 2px; }
+.muted { color: var(--text-3); }
+.dots {
+  border: 0; background: none; cursor: pointer; color: var(--text); width: 34px; height: 34px; border-radius: 8px;
+  font-size: 18px; line-height: 1; letter-spacing: 1px;
+}
+.dots:hover { background: var(--card-2); }
+.sim-cell { min-width: 150px; }
+.sim-cell b { font-size: 15px; font-weight: 800; }
+.sim-bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; max-width: 160px; }
+.sim-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #6366f1, #a855f7); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+tr.detail td { background: rgba(10, 12, 30, .5); padding: 0 18px; }
+tr.detail .inner { padding: 16px 0 18px 54px; }
+.passage { border-left: 2px solid #6d4fd8; padding: 4px 0 4px 14px; margin-bottom: 12px; }
+.passage .meta { font-size: 11.5px; color: var(--text-3); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.passage q { display: block; quotes: none; font-family: var(--mono); font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+.table-tools { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.search {
+  flex: 1; min-width: 200px; max-width: 360px; padding: 10px 14px 10px 38px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236d7194' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") 13px center no-repeat;
+  outline: none;
+}
+.search:focus { border-color: #4b4f7a; }
+
+.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: 13px; margin-bottom: 14px; border: 1px solid rgba(245, 158, 11, .25); }
+.mpi-strip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.mpi-strip span { background: rgba(10, 12, 30, .5); border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; font-size: 12.5px; color: var(--text-2); }
+.mpi-strip b { color: var(--text); }
+
+.empty { text-align: center; color: var(--text-2); padding: 56px 20px; }
+.empty .tile { margin: 0 auto 14px; width: 56px; height: 56px; }
+.empty b { display: block; font-family: var(--serif); color: var(--text); font-size: 19px; margin-bottom: 4px; }
+
+/* ---------------- chart ---------------- */
+.legend { display: flex; gap: 18px; justify-content: center; margin-top: 10px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; }
+.legend .l-seq { color: #8fc0f6; } .legend .l-omp { color: #f6a77e; } .legend .l-mpi { color: #5fd8bf; }
+.vchart { position: relative; height: 330px; margin: 10px 0 0 40px; }
+.vchart .gl { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255, 255, 255, .08); }
+.vchart .gl span { position: absolute; left: -40px; top: -8px; width: 32px; text-align: right; font-size: 11px; color: var(--text-2); }
+.vchart .axis-y { position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid rgba(255, 255, 255, .25); }
+.vchart .axis-x { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid rgba(255, 255, 255, .25); }
+.cols { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-around; padding: 0 10px; }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; cursor: default; }
+.col:hover { background: rgba(255, 255, 255, .03); }
+.col .bar { width: min(64px, 55%); border-radius: 4px 4px 0 0; transition: height .7s cubic-bezier(.2, .8, .2, 1); min-height: 2px; }
+.col .bar.seq { background: linear-gradient(180deg, #5aa6f3, #338ced); }
+.col .bar.omp { background: linear-gradient(180deg, #f0874e, #e76624); }
+.col .bar.mpi { background: linear-gradient(180deg, #2cc4a3, #00a888); }
+.col .bar.pending { background: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 5px, transparent 5px 10px); height: 30% !important; }
+.col .lab { font-size: 12px; font-weight: 800; margin-bottom: 6px; white-space: nowrap; }
+.col .lab small { display: block; text-align: center; font-weight: 600; color: var(--text-2); font-size: 11px; }
+.xlabels { display: flex; justify-content: space-around; padding: 0 10px; margin-left: 40px; height: 56px; }
+.xlabels span { flex: 1; text-align: center; font-size: 11.5px; color: var(--text-2); padding-top: 10px; transform: rotate(-24deg); transform-origin: top center; white-space: nowrap; }
+.tooltip {
+  position: fixed; pointer-events: none; z-index: 60; background: #1b1d44; border: 1px solid #3a3d73; border-radius: 10px;
+  padding: 10px 14px; font-size: 13px; opacity: 0; transition: opacity .1s; min-width: 190px; box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
+}
+.tooltip.show { opacity: 1; }
+.tooltip .t { font-weight: 700; text-transform: uppercase; margin-bottom: 4px; letter-spacing: .02em; }
+.tooltip .r { display: flex; justify-content: space-between; gap: 18px; color: var(--text-2); }
+.tooltip .r b { color: var(--text); }
+
+pre.console {
+  background: rgba(8, 10, 25, .7); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  font: 12.5px/1.6 var(--mono); color: #cfd2ea; overflow: auto; max-height: 620px; white-space: pre-wrap; word-break: break-word; margin: 0;
+}
+
+/* ---------------- modals ---------------- */
+.modal-bg { position: fixed; inset: 0; background: rgba(5, 6, 16, .7); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 50; padding: 24px; }
+.modal-bg.show { display: flex; }
+.modal {
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px; width: min(1240px, 100%); height: min(840px, 100%);
+  display: grid; grid-template-rows: auto auto 1fr; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+}
+.modal.single { width: min(860px, 100%); grid-template-rows: auto 1fr; }
+.modal-head { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.modal-head h3 { font-family: var(--serif); font-size: 20px; margin: 0; }
+.modal-head .x { margin-left: auto; }
+.passage-nav { display: flex; gap: 8px; padding: 12px 22px; border-bottom: 1px solid var(--line); overflow-x: auto; align-items: center; scrollbar-width: thin; }
+.passage-nav button { border: 1px solid var(--line); background: var(--card-2); border-radius: 8px; padding: 5px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; font-weight: 700; }
+.passage-nav button.on { background: var(--orange); color: #1a1205; border-color: var(--orange); }
+.panes { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.pane { position: relative; overflow: auto; padding: 18px 22px; font: 13px/1.9 var(--mono); color: var(--text-2); }
+.pane + .pane { border-left: 1px solid var(--line); }
+.pane h4 { position: sticky; top: -18px; margin: -18px -22px 14px; padding: 12px 22px; background: var(--card); border-bottom: 1px solid var(--line); font: 800 12px var(--sans); color: var(--text); letter-spacing: .06em; text-transform: uppercase; z-index: 1; }
+.pane mark { background: var(--hl); color: #fff; border-radius: 3px; padding: 1px 0; cursor: pointer; }
+.pane mark.active { background: var(--hl-active); }
+.preview { overflow: auto; padding: 20px 24px; margin: 0; font: 13px/1.8 var(--mono); color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 70;
+  background: #1b1d44; border: 1px solid #3a3d73; color: var(--text); padding: 11px 18px; border-radius: 12px; font-size: 13.5px; transition: all .2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.fade-in { animation: fadeIn .35s ease both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<!-- ============ icon rail ============ -->
+<nav class="rail">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#1a1205" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="10" height="14" rx="2"/><rect x="11" y="7" width="10" height="14" rx="2" fill="#f59e0b"/><path d="M14 12h4M14 16h3"/></svg>
+  </div>
+  <button class="rail-btn on" data-view="overview" aria-label="Overview"><span class="tip">Overview</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+  <button class="rail-btn" data-view="docs" aria-label="Documents"><span class="tip">Documents</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2zM22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></button>
+  <button class="rail-btn" data-view="bench" aria-label="Benchmark"><span class="tip">Benchmark</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg></button>
+  <button class="rail-btn" data-view="console" aria-label="Console"><span class="tip">Console</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></button>
+  <div class="sep"></div>
+  <button class="rail-btn" id="rebuildBtn" aria-label="Rebuild programs"><span class="tip">Rebuild programs</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
+</nav>
+
+<!-- ============ top bar ============ -->
+<div class="topbar">
+  <span id="chips" style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill-chip"><span class="d"></span>Connecting…</span></span>
+  <button class="btn btn-orange" id="runBtnTop">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Run check</button>
+</div>
+
+<main>
+  <h1 class="welcome">Similarity Checker</h1>
+  <p class="sub">Here's what's happening with <b id="dsTitle" style="color:var(--text)">the project dataset</b> today.</p>
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section data-page="overview">
+    <div class="grid-3">
+      <div class="stat">
+        <div class="tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2zM22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></div>
+        <div><div class="cap">Documents</div><div class="big num" id="stFiles">–</div><div class="desc" id="stFilesS">in the selected dataset</div></div>
+      </div>
+      <div class="stat">
+        <div class="tile pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+        <div><div class="cap">Flagged pairs</div><div class="big num" id="stFlag">–</div><div class="desc" id="stFlagS">Pairs above the similarity threshold</div></div>
+      </div>
+      <div class="stat">
+        <div class="tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg></div>
+        <div><div class="cap">Highest similarity</div><div class="big num" id="stMax">–</div><div class="desc" id="stMaxS">Most similar pair found</div></div>
+      </div>
+    </div>
+    <div class="row-gap"></div>
+    <div class="grid-2">
+      <div class="hero purple">
+        <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
+        <div><div class="cap">Total run time</div><div class="big num" id="stTime">–</div><div class="trend" id="stTimeS">Run a check to measure</div></div>
+        <span class="corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+        <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 68 C120 68 160 66 200 52 S240 22 260 24 S290 40 300 44" fill="none" stroke="#8b5cf6" stroke-width="2"/><path d="M0 68 C120 68 160 66 200 52 S240 22 260 24 S290 40 300 44 V70 H0z" fill="rgba(139,92,246,.18)"/></svg>
+      </div>
+      <div class="hero gold">
+        <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <div><div class="cap">Speedup vs sequential</div><div class="big num" id="stSpeed">–</div><div class="trend" id="stSpeedS">Run Sequential once for a baseline</div></div>
+        <span class="corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+        <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 68 C150 68 200 67 230 60 S270 34 300 26" fill="none" stroke="#fbbf24" stroke-width="2"/><path d="M0 68 C150 68 200 67 230 60 S270 34 300 26 V70 H0z" fill="rgba(251,191,36,.15)"/></svg>
+      </div>
+    </div>
+
+    <div class="showing">
+      <span>Showing: <b id="showing">no run yet</b></span>
+      <button class="btn btn-teal" id="benchBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V11M10 20V5M16 20v-6"/></svg>Run benchmark suite</button>
+    </div>
+
+    <!-- configuration -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="tile grad-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></div>
+        <div><h2>Run configuration</h2><p>Choose the documents, the implementation and its settings</p></div>
+      </div>
+      <div class="config">
+        <div class="box">
+          <div class="cap" style="color:var(--text-2)">Implementation</div>
+          <div class="seg" id="seg">
+            <button data-v="seq"><i style="background:var(--s-seq)"></i>Sequential</button>
+            <button data-v="omp" class="on"><i style="background:var(--s-omp)"></i>OpenMP</button>
+            <button data-v="mpi"><i style="background:var(--s-mpi)"></i>MPI</button>
+          </div>
+          <div class="fields">
+            <div>
+              <div class="field-head"><span>Similarity threshold</span><span class="val" id="thrV"></span></div>
+              <input type="range" id="thr" min="5" max="95" step="1" value="30">
+              <div class="hint">Pairs at or above this score are flagged.</div>
+            </div>
+            <div data-for="omp mpi">
+              <div class="field-head"><span id="threadsLbl">Threads</span><span class="val" id="threadsV"></span></div>
+              <input type="range" id="threads" min="1" max="16" step="1" value="4">
+            </div>
+            <div data-for="mpi">
+              <div class="field-head"><span>Processes</span><span class="val" id="procsV"></span></div>
+              <input type="range" id="procs" min="2" max="8" step="1" value="4">
+              <div class="hint">1 master + <span id="workersN">3</span> workers</div>
+            </div>
+          </div>
+          <details data-for="omp mpi">
+            <summary>Advanced settings</summary>
+            <div class="fields">
+              <div>
+                <div class="field-head"><span>Common-phrase limit</span><span class="val" id="commonV"></span></div>
+                <input type="range" id="common" min="5" max="100" step="5" value="50">
+                <div class="hint">3-word groups in more than this share of files are ignored.</div>
+              </div>
+              <div data-for="mpi">
+                <div class="field-head"><span>Simulate worker crash</span></div>
+                <select id="fail"></select>
+                <div class="hint">Tests fault tolerance: rows get reassigned.</div>
+              </div>
+              <div data-for="mpi">
+                <div class="field-head"><span>Worker timeout</span><span class="val" id="toV"></span></div>
+                <input type="range" id="to" min="0.5" max="10" step="0.5" value="2">
+              </div>
+            </div>
+          </details>
+          <div class="cmd" id="cmdPreview"></div>
+        </div>
+
+        <div class="box">
+          <div class="cap" style="color:var(--text-2)">Dataset</div>
+          <div style="margin-top:10px"><select id="ds" aria-label="Dataset"></select></div>
+          <div class="drop" id="drop">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            Drop a folder or text files here<br>
+            <label>Choose folder<input type="file" id="pickDir" webkitdirectory multiple></label>
+            <span class="muted"> · </span>
+            <label>Choose files<input type="file" id="pickFiles" multiple accept=".txt,.text,.md,.csv,.log,text/plain"></label>
+          </div>
+          <div class="progress hidden" id="upProg"><i></i></div>
+          <div class="ds-meta"><span id="dsMeta"></span><button id="dsDel" class="hidden">Remove set</button></div>
+          <button class="btn btn-orange" id="runBtn" style="width:100%;margin-top:18px">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Run check</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- results -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="tile grad-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <div><h2>Flagged Pairs</h2><p id="resSub">Document pairs whose 3-word overlap reaches the threshold</p></div>
+      </div>
+      <div id="resEmpty" class="empty">
+        <div class="tile violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
+        <b>No results yet</b>Choose an implementation and press <i>Run check</i>.
+      </div>
+      <div id="resBody"></div>
+    </div>
+  </section>
+
+  <!-- ===================== DOCUMENTS ===================== -->
+  <section data-page="docs" class="hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="tile grad-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2zM22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></div>
+        <div><h2>Documents</h2><p id="docSub">Every file in the selected dataset</p></div>
+      </div>
+      <div class="table-tools">
+        <input class="search" id="docSearch" placeholder="Search documents…" autocomplete="off">
+        <span class="muted" id="docCountTxt"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="t">
+          <thead><tr><th>Document</th><th>Status</th><th>Matches with</th><th>Size</th><th class="r">Actions</th></tr></thead>
+          <tbody id="docRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== BENCHMARK ===================== -->
+  <section data-page="bench" class="hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="tile grad-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg></div>
+        <div><h2>Run Time per Configuration</h2><p id="benchSub">Total seconds for each implementation on the same data · lower is faster</p></div>
+        <div class="right"><span class="muted" id="benchStatus"></span>
+          <button class="btn btn-ghost btn-sm" onclick="runBench()">↻ Run suite</button></div>
+      </div>
+      <div id="benchEmpty" class="empty">
+        <div class="tile violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg></div>
+        <b>Compare all implementations</b>Runs Sequential, OpenMP at 1–<span class="coresN">8</span> threads and MPI with 1–4 workers, then charts the speedup.
+        <div style="margin-top:18px"><button class="btn btn-orange" onclick="runBench()">Start benchmark</button></div>
+      </div>
+      <div id="benchBody" class="hidden">
+        <div class="vchart" id="vchart"></div>
+        <div class="xlabels" id="xlabels"></div>
+        <div class="legend"><span class="l-seq"><i style="background:var(--s-seq)"></i>Sequential</span><span class="l-omp"><i style="background:var(--s-omp)"></i>OpenMP</span><span class="l-mpi"><i style="background:var(--s-mpi)"></i>MPI</span></div>
+      </div>
+    </div>
+    <div class="table-wrap hidden" id="benchTableWrap">
+      <table class="t">
+        <thead><tr><th>Configuration</th><th>Implementation</th><th>Time</th><th>Speedup</th><th>Efficiency</th><th>Flagged</th></tr></thead>
+        <tbody id="benchRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== CONSOLE ===================== -->
+  <section data-page="console" class="hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="tile grad-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
+        <div><h2>Program Output</h2><p id="conCmd">The raw text printed by the C++ program</p></div>
+      </div>
+      <pre class="console" id="conBody">Nothing has run yet.</pre>
+    </div>
+  </section>
+</main>
+
+<!-- compare modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Side-by-side</h3><span id="mDocs" class="muted"></span>
+      <button class="btn btn-ghost btn-sm x" onclick="closeModals()">Close ✕</button>
+    </div>
+    <div class="passage-nav" id="mNav"></div>
+    <div class="panes"><div class="pane" id="paneA"></div><div class="pane" id="paneB"></div></div>
+  </div>
+</div>
+<!-- preview modal -->
+<div class="modal-bg" id="pModal">
+  <div class="modal single">
+    <div class="modal-head">
+      <span class="av" id="pAv"></span>
+      <div><h3 id="pName"></h3><span class="muted" id="pMeta"></span></div>
+      <button class="btn btn-ghost btn-sm x" onclick="closeModals()">Close ✕</button>
+    </div>
+    <pre class="preview" id="pText"></pre>
+  </div>
+</div>
+<div class="tooltip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NAMES = { seq: 'Sequential', omp: 'OpenMP', mpi: 'MPI' };
+const short = n => n.replace(/^.*\//, '');
+const state = { dataset: 'default', datasets: [], docs: [], docsFor: null, version: 'omp', info: null, baseline: null, last: null, bench: [], busy: false, view: 'overview' };
+
+/* ---------- avatars ---------- */
+const AV_COLORS = ['#e11d48', '#059669', '#f97316', '#7c3aed', '#0284c7', '#d97706', '#db2777', '#0d9488'];
+function avatar(name) {
+  const stem = short(name).replace(/\.[^.]+$/, '');
+  const digits = stem.match(/\d+/g);
+  const parts = stem.split(/[^A-Za-z]+/).filter(Boolean);
+  let txt = digits ? digits[digits.length - 1].slice(-3) : (parts.length > 1 ? parts[0][0] + parts[1][0] : stem.slice(0, 2));
+  let h = 0; for (const c of stem) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="av" style="background:${AV_COLORS[h % AV_COLORS.length]}">${esc(txt.toUpperCase())}</span>`;
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500); }
+
+/* ---------- views ---------- */
+function showView(v) {
+  state.view = v;
+  $$('.rail-btn[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $$('section[data-page]').forEach(s => s.classList.toggle('hidden', s.dataset.page !== v));
+  if (v === 'docs' && state.docsFor !== state.dataset) loadDocs();
+  if (v === 'docs') renderDocRows();
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+$$('.rail-btn[data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
+
+/* ---------- controls ---------- */
+function params() {
+  return {
+    dataset: state.dataset, version: state.version,
+    threshold: +$('#thr').value / 100, threads: +$('#threads').value, procs: +$('#procs').value,
+    commonLimit: +$('#common').value / 100, failRank: +$('#fail').value || 0, timeout: +$('#to').value,
+  };
+}
+function fillRange(el) { el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); }
+function syncControls() {
+  const p = params();
+  $('#thrV').textContent = Math.round(p.threshold * 100) + '%';
+  $('#threadsV').textContent = p.threads;
+  $('#procsV').textContent = p.procs;
+  $('#workersN').textContent = p.procs - 1;
+  $('#commonV').textContent = Math.round(p.commonLimit * 100) + '%';
+  $('#toV').textContent = p.timeout.toFixed(1) + ' s';
+  $('#threadsLbl').textContent = p.version === 'mpi' ? 'Threads per worker' : 'Threads';
+  $$('[data-for]').forEach(el => el.classList.toggle('hidden', !el.dataset.for.split(' ').includes(p.version)));
+  const sel = $('#fail'), cur = sel.value;
+  if (sel.options.length !== p.procs) {
+    const opts = ['<option value="0">No crash</option>'];
+    for (let w = 1; w < p.procs; w++) opts.push(`<option value="${w}">Worker ${w}</option>`);
+    sel.innerHTML = opts.join(''); sel.value = (+cur < p.procs) ? cur : '0';
+  }
+  $$('input[type=range]').forEach(fillRange);
+  $('#cmdPreview').textContent = '$ ' + commandFor(params());
+}
+function commandFor(p) {
+  const t = p.threshold.toFixed(2);
+  if (p.version === 'seq') return `./checker_seq ${t}`;
+  if (p.version === 'omp') return `./checker_omp ${t} ${p.threads} ${p.commonLimit}`;
+  return `mpirun -np ${p.procs} ./checker_mpi ${t} ${p.threads} ${p.commonLimit} ${p.failRank} ${p.timeout}`;
+}
+$$('#seg button').forEach(b => b.onclick = () => {
+  $$('#seg button').forEach(x => x.classList.toggle('on', x === b));
+  state.version = b.dataset.v; syncControls();
+});
+$$('input[type=range], select:not(#ds)').forEach(el => el.addEventListener('input', syncControls));
+
+/* ---------- api ---------- */
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || 'request failed');
+  return j;
+}
+
+async function loadInfo() {
+  try {
+    const i = await api('/api/info');
+    state.info = i;
+    const b = i.binaries;
+    const chip = (ok, t) => `<span class="pill-chip"><span class="d ${ok ? 'ok' : 'no'}"></span>${t}</span>`;
+    $('#chips').innerHTML = `<span class="pill-chip">${i.cores} cores</span>` + chip(b.seq, 'seq') + chip(b.omp, 'omp') + chip(b.mpi && i.mpirun, 'mpi');
+    $('#threads').max = Math.max(16, i.cores);
+    $$('.coresN').forEach(e => e.textContent = i.cores);
+    renderDatasets(i.datasets);
+    syncControls();
+  } catch (e) {
+    $('#chips').innerHTML = `<span class="pill-chip"><span class="d no"></span>Server offline</span>`;
+  }
+}
+
+$('#rebuildBtn').onclick = async () => {
+  const b = $('#rebuildBtn'); b.disabled = true; toast('Rebuilding all programs…');
+  try {
+    const r = await api('/api/build', {});
+    toast(r.ok ? 'All programs rebuilt' : 'Build had errors — see Console');
+    renderConsole('Rebuild', r.log);
+  } catch (e) { toast(e.message); }
+  b.disabled = false; loadInfo();
+};
+
+/* ---------- running ---------- */
+function setBusy(b, label) {
+  state.busy = b;
+  ['#runBtn', '#runBtnTop', '#benchBtn'].forEach(s => $(s).disabled = b);
+  const html = b && label ? `<span class="spinner"></span>${label}` : `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Run check`;
+  $('#runBtn').innerHTML = html; $('#runBtnTop').innerHTML = html;
+}
+async function run() {
+  if (state.busy) return;
+  const p = params(), t0 = performance.now();
+  setBusy(true, 'Running…');
+  const tick = setInterval(() => setBusy(true, `Running… ${((performance.now() - t0) / 1000).toFixed(1)}s`), 100);
+  try {
+    const r = await api('/api/run', p);
+    if (r.version === 'seq' && r.times.total) state.baseline = r.times.total;
+    state.last = r; state.lastParams = p;
+    renderResults(r, p);
+    renderConsole(r.command, r.raw);
+    if (!r.ok) toast(`Program exited with code ${r.code} — see Console`);
+  } catch (e) { toast(e.message); }
+  clearInterval(tick); setBusy(false);
+}
+$('#runBtn').onclick = run;
+$('#runBtnTop').onclick = () => { if (state.view !== 'overview') showView('overview'); run(); };
+
+const fmtS = s => s == null ? '–' : (s < 10 ? s.toFixed(2) : s.toFixed(1));
+
+function renderStats(r) {
+  const p = state.lastParams || params();
+  $('#stFlag').textContent = r.flagged ?? r.pairs.length;
+  $('#stFlagS').textContent = `at ≥ ${Math.round(p.threshold * 100)}% similarity`;
+  const top = r.pairs[0];
+  $('#stMax').innerHTML = top ? `${top.sim}<small>%</small>` : '0<small>%</small>';
+  $('#stMaxS').textContent = top ? `${short(top.a)} vs ${short(top.b)}` : 'No pair reached the threshold';
+  $('#stTime').innerHTML = `${fmtS(r.times.total)}<small>s</small>`;
+  $('#stTimeS').innerHTML = r.times.fingerprint != null
+    ? `${NAMES[r.version]} · fingerprint <b>${fmtS(r.times.fingerprint)}s</b> · compare <b>${fmtS(r.times.compare)}s</b>`
+    : `${NAMES[r.version]}${r.processes ? ` · ${r.processes} processes` : ''}`;
+  if (state.baseline && r.times.total) {
+    const sp = state.baseline / r.times.total;
+    $('#stSpeed').innerHTML = `${sp.toFixed(2)}<small>×</small>`;
+    const pct = Math.round((sp - 1) * 100);
+    $('#stSpeedS').innerHTML = `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '↗ +' : '↘ '}${pct}%</span> vs. sequential (${fmtS(state.baseline)}s)`;
+  } else {
+    $('#stSpeed').textContent = '–';
+    $('#stSpeedS').textContent = 'Run Sequential once for a baseline';
+  }
+  $('#showing').textContent = `${NAMES[r.version]} · threshold ${Math.round(p.threshold * 100)}%`;
+}
+
+function riskOf(sim) {
+  if (sim >= 50) return '<span class="status red">High risk</span>';
+  if (sim >= 30) return '<span class="status amber">Review</span>';
+  return '<span class="status green">Low</span>';
+}
+
+function renderResults(r, p) {
+  renderStats(r);
+  $('#resEmpty').classList.add('hidden');
+  const passByKey = {};
+  r.passages.forEach(b => passByKey[b.a + '|' + b.b] = b);
+  let html = '';
+  if (r.version === 'mpi' && r.processes) {
+    html += `<div class="mpi-strip"><span><b>${r.processes}</b> processes</span><span><b>${r.workers}</b> workers × <b>${p.threads}</b> threads</span>
+      <span><b>${r.rowsDone}/${r.rowsTotal}</b> rows finished</span><span><b>${r.reassigned}</b> rows reassigned</span></div>`;
+  }
+  if (r.events.length) html += `<div class="notice"><span>⚠</span><div>${r.events.map(esc).join('<br>')}</div></div>`;
+  if (!r.pairs.length) {
+    html += `<div class="empty"><div class="tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><b>No pairs flagged</b>Nothing reached the ${Math.round(p.threshold * 100)}% threshold.</div>`;
+    $('#resBody').innerHTML = html; return;
+  }
+  html += `<div class="table-wrap"><table class="t"><thead><tr>
+    <th style="width:44px">#</th><th>Document pair</th><th>Similarity</th><th>Status</th><th>Copied passages</th><th class="r">Actions</th></tr></thead><tbody>`;
+  r.pairs.forEach((pr, idx) => {
+    const blk = passByKey[pr.a + '|' + pr.b];
+    let detail = '';
+    if (blk) {
+      detail = `<div class="muted" style="margin-bottom:12px">${blk.count} copied passages found · longest ${blk.items.length} shown</div>` +
+        blk.items.map(it => `<div class="passage"><div class="meta">${it.len} words · A word ${it.startA} · B word ${it.startB}</div><q>${esc(it.preview)}</q></div>`).join('');
+    } else {
+      detail = `<div class="muted">The program prints passages for the top 3 pairs only${r.version === 'seq' ? ' (not at all in the sequential version)' : ''}. Use the side-by-side view to see them.</div>`;
+    }
+    html += `<tr class="clickable fade-in" data-i="${idx}" style="animation-delay:${Math.min(idx, 20) * 25}ms">
+      <td class="muted num">${String(idx + 1).padStart(2, '0')}</td>
+      <td><div class="who"><div class="av-stack">${avatar(pr.a)}${avatar(pr.b)}</div><div><b>${esc(short(pr.a))}</b><span>vs ${esc(short(pr.b))}</span></div></div></td>
+      <td class="sim-cell"><b class="num">${pr.sim}%</b><div class="sim-bar"><i style="width:0" data-w="${pr.sim}"></i></div></td>
+      <td>${riskOf(pr.sim)}</td>
+      <td class="strong-cell">${blk ? `<b>${blk.count} passages</b><span>longest ${blk.items[0]?.len ?? 0} words</span>` : `<span class="muted">Not listed</span>`}<span class="more">+ open compare</span></td>
+      <td class="r"><button class="dots" data-cmp="${idx}" title="Compare side by side">···</button></td>
+    </tr><tr class="detail hidden" data-d="${idx}"><td colspan="6"><div class="inner">${detail}</div></td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  $('#resBody').innerHTML = html;
+  requestAnimationFrame(() => $$('.sim-bar i').forEach(i => i.style.width = i.dataset.w + '%'));
+  $$('#resBody tr.clickable').forEach(tr => tr.onclick = () => $(`#resBody tr[data-d="${tr.dataset.i}"]`).classList.toggle('hidden'));
+  $$('#resBody [data-cmp]').forEach(b => b.onclick = e => { e.stopPropagation(); openCompare(r.pairs[+b.dataset.cmp]); });
+  $$('#resBody .more').forEach((m, k) => m.onclick = e => { e.stopPropagation(); openCompare(r.pairs[k]); });
+  $('#resSub').textContent = `${r.pairs.length} pairs at ≥ ${Math.round(p.threshold * 100)}% · ${NAMES[r.version]} · click a row for passages`;
+  if (state.docsFor === state.dataset) renderDocRows();
+}
+
+function renderConsole(cmd, raw) {
+  $('#conCmd').textContent = '$ ' + cmd;
+  $('#conBody').textContent = raw || '(no output)';
+}
+
+/* ---------- benchmark ---------- */
+function benchSuite() {
+  const cores = state.info?.cores || 8;
+  const t = [1, 2, 4, cores].filter((v, i, a) => v <= cores && a.indexOf(v) === i).sort((a, b) => a - b);
+  const suite = [{ version: 'seq', label: 'Sequential' }];
+  t.forEach(n => suite.push({ version: 'omp', threads: n, label: `OpenMP · ${n}t` }));
+  [[2, 2], [3, 2], [5, 2]].forEach(([np, th]) => suite.push({ version: 'mpi', procs: np, threads: th, label: `MPI · ${np - 1}w×${th}t` }));
+  return suite;
+}
+async function runBench() {
+  if (state.busy) return;
+  showView('bench');
+  $('#benchEmpty').classList.add('hidden'); $('#benchBody').classList.remove('hidden'); $('#benchTableWrap').classList.remove('hidden');
+  const base = params(), suite = benchSuite();
+  state.bench = suite.map(s => ({ ...s, time: null }));
+  drawChart();
+  for (let i = 0; i < suite.length; i++) {
+    setBusy(true, `Benchmark ${i + 1}/${suite.length}…`);
+    $('#benchStatus').textContent = `Running ${suite[i].label}…`;
+    try {
+      const r = await api('/api/run', { ...base, failRank: 0, ...suite[i] });
+      state.bench[i].time = r.times.total ?? null;
+      state.bench[i].flagged = r.flagged;
+      if (suite[i].version === 'seq') { state.baseline = r.times.total; if (state.last) renderStats(state.last); }
+    } catch (e) { state.bench[i].error = e.message; }
+    drawChart();
+  }
+  $('#benchStatus').textContent = `Threshold ${Math.round(base.threshold * 100)}% · ${state.datasets.find(d => d.id === state.dataset)?.files ?? ''} documents`;
+  setBusy(false);
+}
+$('#benchBtn').onclick = runBench;
+
+function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+
+function drawChart() {
+  const rows = state.bench, done = rows.filter(r => r.time != null);
+  const max = niceMax(Math.max(0.001, ...done.map(r => r.time)) * 1.18);
+  const base = rows.find(r => r.version === 'seq')?.time;
+  let html = '';
+  [0, .25, .5, .75, 1].forEach(f => html += `<div class="gl" style="bottom:${f * 100}%"><span>${+(f * max).toPrecision(3)}</span></div>`);
+  html += '<div class="axis-y"></div><div class="axis-x"></div><div class="cols">';
+  rows.forEach((r, i) => {
+    const sp = base && r.time ? base / r.time : null;
+    const h = r.time != null ? r.time / max * 100 : 0;
+    const lab = r.error ? '<span style="color:var(--red)">failed</span>' : r.time != null ? `${fmtS(r.time)}s${sp && r.version !== 'seq' ? `<small>${sp.toFixed(2)}×</small>` : '<small>&nbsp;</small>'}` : '';
+    html += `<div class="col" data-i="${i}"><div class="lab num">${lab}</div><div class="bar ${r.version} ${r.time == null && !r.error ? 'pending' : ''}" style="height:${h}%"></div></div>`;
+  });
+  html += '</div>';
+  $('#vchart').innerHTML = html;
+  $('#xlabels').innerHTML = rows.map(r => `<span>${esc(r.label)}</span>`).join('');
+  const tip = $('#tip');
+  $$('#vchart .col').forEach(col => {
+    col.onmousemove = e => {
+      const r = rows[+col.dataset.i]; if (r.time == null) return;
+      const sp = base ? base / r.time : null;
+      const workers = r.version === 'omp' ? r.threads : r.version === 'mpi' ? (r.procs - 1) * r.threads : 1;
+      tip.innerHTML = `<div class="t">${esc(r.label)}</div><div class="r">Time<b>${r.time.toFixed(3)} s</b></div>
+        ${sp ? `<div class="r">Speedup<b>${sp.toFixed(2)}×</b></div><div class="r">Efficiency<b>${(sp / workers * 100).toFixed(0)}%</b></div>` : ''}
+        <div class="r">Flagged pairs<b>${r.flagged ?? '–'}</b></div>`;
+      tip.classList.add('show');
+      tip.style.left = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8) + 'px';
+      tip.style.top = (e.clientY + 16) + 'px';
+    };
+    col.onmouseleave = () => tip.classList.remove('show');
+  });
+  $('#benchRows').innerHTML = rows.map(r => {
+    const sp = base && r.time ? base / r.time : null;
+    const workers = r.version === 'omp' ? r.threads : r.version === 'mpi' ? (r.procs - 1) * r.threads : 1;
+    const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const cfg = r.version === 'seq' ? '1 core' : r.version === 'omp' ? pl(r.threads, 'thread') : `${pl(r.procs - 1, 'worker')} × ${pl(r.threads, 'thread')}`;
+    const st = r.error ? '<span class="status red">Failed</span>' : r.time == null ? '<span class="status grey">Waiting</span>' : `<b class="num">${r.time.toFixed(3)} s</b>`;
+    return `<tr><td><div class="who"><span class="av" style="background:var(--s-${r.version})">${r.version.toUpperCase()}</span><div><b>${esc(r.label)}</b><span>${cfg}</span></div></div></td>
+      <td>${NAMES[r.version]}</td><td>${st}</td>
+      <td>${sp ? `<span class="status ${sp >= 1.5 ? 'green' : sp >= 1 ? 'amber' : 'red'}">${sp.toFixed(2)}×</span>` : '<span class="muted">–</span>'}</td>
+      <td class="num">${sp ? (sp / workers * 100).toFixed(0) + '%' : '–'}</td><td class="num">${r.flagged ?? '–'}</td></tr>`;
+  }).join('');
+}
+
+/* ---------- compare ---------- */
+function findPassages(a, b, minWords = 8) {
+  const posInB = new Map();
+  for (let j = 0; j + 2 < b.length; j++) { const g = b[j] + ' ' + b[j + 1] + ' ' + b[j + 2]; if (!posInB.has(g)) posInB.set(g, j); }
+  const found = []; let i = 0;
+  while (i + 2 < a.length) {
+    const s = posInB.get(a[i] + ' ' + a[i + 1] + ' ' + a[i + 2]);
+    if (s === undefined) { i++; continue; }
+    let len = 3;
+    while (i + len < a.length && s + len < b.length && a[i + len] === b[s + len]) len++;
+    if (len >= minWords) found.push({ startA: i, startB: s, len });
+    i += len;
+  }
+  return found;
+}
+function markUp(words, spans, key) {
+  const at = new Map(); spans.forEach((p, k) => at.set(p[key], { k, len: p.len }));
+  const out = []; let i = 0;
+  while (i < words.length) {
+    const m = at.get(i);
+    if (m) { out.push(`<mark data-k="${m.k}">${words.slice(i, i + m.len).map(esc).join(' ')}</mark>`); i += m.len; }
+    else { out.push(esc(words[i])); i++; }
+  }
+  return out.join(' ');
+}
+const docUrl = (name, raw) => `/api/doc?dataset=${encodeURIComponent(state.dataset)}&name=${encodeURIComponent(name)}${raw ? '&raw=1' : ''}`;
+async function openCompare(pair) {
+  $('#modal').classList.add('show');
+  $('#mDocs').innerHTML = `${esc(short(pair.a))} vs ${esc(short(pair.b))} · <b style="color:var(--orange-2)">${pair.sim}%</b>`;
+  $('#paneA').innerHTML = $('#paneB').innerHTML = '<div class="muted">Loading…</div>';
+  $('#mNav').innerHTML = '';
+  try {
+    const [A, B] = await Promise.all([api(docUrl(pair.a)), api(docUrl(pair.b))]);
+    const ps = findPassages(A.words, B.words), copied = ps.reduce((s, p) => s + p.len, 0);
+    $('#paneA').innerHTML = `<h4>${esc(short(pair.a))} · ${A.words.length} words</h4>` + markUp(A.words, ps, 'startA');
+    $('#paneB').innerHTML = `<h4>${esc(short(pair.b))} · ${B.words.length} words</h4>` + markUp(B.words, ps, 'startB');
+    const order = ps.map((p, k) => ({ ...p, k })).sort((x, y) => y.len - x.len);
+    $('#mNav').innerHTML = `<span class="muted" style="margin-right:6px;white-space:nowrap">${ps.length} passages · ${copied} words (${A.words.length ? (copied / A.words.length * 100).toFixed(0) : 0}% of A)</span>` +
+      order.map(p => `<button data-k="${p.k}">${p.len} words</button>`).join('');
+    $$('#mNav button').forEach(b => b.onclick = () => focusPassage(+b.dataset.k));
+    $$('.pane mark').forEach(m => m.onclick = () => focusPassage(+m.dataset.k));
+    if (order.length) focusPassage(order[0].k);
+  } catch (e) { $('#paneA').innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
+}
+function focusPassage(k) {
+  $$('.pane mark').forEach(m => m.classList.toggle('active', +m.dataset.k === k));
+  $$('#mNav button').forEach(b => b.classList.toggle('on', +b.dataset.k === k));
+  ['#paneA', '#paneB'].forEach(sel => {
+    const pane = $(sel), m = pane.querySelector(`mark[data-k="${k}"]`);
+    if (m) pane.scrollTo({ top: m.offsetTop - pane.clientHeight / 3, behavior: 'smooth' });
+  });
+}
+function closeModals() { $$('.modal-bg').forEach(m => m.classList.remove('show')); }
+$$('.modal-bg').forEach(m => m.onclick = e => { if (e.target === m) closeModals(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) run(); });
+
+/* ---------- datasets & upload ---------- */
+const fmtBytes = b => b == null ? '–' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+function renderDatasets(list) {
+  state.datasets = list;
+  if (!list.find(d => d.id === state.dataset)) state.dataset = 'default';
+  $('#ds').innerHTML = list.map(d => `<option value="${esc(d.id)}">${esc(d.name)} · ${d.files} files</option>`).join('');
+  $('#ds').value = state.dataset;
+  const cur = list.find(d => d.id === state.dataset);
+  $('#dsMeta').textContent = cur.builtin ? 'Project/filelist.txt' : 'Uploaded · stored in Project/uploads/';
+  $('#dsDel').classList.toggle('hidden', !!cur.builtin);
+  $('#stFiles').textContent = cur.files;
+  $('#stFilesS').textContent = cur.builtin ? 'Listed in filelist.txt' : 'Uploaded set';
+  $('#dsTitle').textContent = cur.builtin ? 'the project dataset' : `“${cur.name}”`;
+}
+function selectDataset(id) {
+  if (id === state.dataset) return;
+  state.dataset = id; state.baseline = null; state.last = null; state.docsFor = null;
+  renderDatasets(state.datasets);
+  $('#resBody').innerHTML = ''; $('#resEmpty').classList.remove('hidden');
+  ['#stFlag', '#stTime', '#stSpeed', '#stMax'].forEach(s => $(s).textContent = '–');
+  $('#stTimeS').textContent = 'Run a check to measure'; $('#stSpeedS').textContent = 'Run Sequential once for a baseline';
+  $('#stMaxS').textContent = 'Most similar pair found'; $('#showing').textContent = 'no run yet';
+  $('#benchBody').classList.add('hidden'); $('#benchTableWrap').classList.add('hidden'); $('#benchEmpty').classList.remove('hidden');
+  if (state.view === 'docs') loadDocs();
+}
+$('#ds').onchange = e => selectDataset(e.target.value);
+$('#dsDel').onclick = async () => {
+  const cur = state.datasets.find(d => d.id === state.dataset); if (!cur || cur.builtin) return;
+  const btn = $('#dsDel');
+  if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Click again to remove'; setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Remove set'; }, 3000); return; }
+  btn.dataset.armed = ''; btn.textContent = 'Remove set';
+  try { const r = await api('/api/delete', { dataset: cur.id }); state.datasets = r.datasets; selectDataset('default'); toast(`Removed “${cur.name}”`); }
+  catch (e) { toast(e.message); }
+};
+const TEXT_EXT = /\.(txt|text|md|csv|log)$/i;
+const isTextFile = f => !/(^|\/)\./.test(f.path) && (TEXT_EXT.test(f.file.name) || f.file.type.startsWith('text/')) && f.file.size < 20 * 1048576;
+async function uploadFiles(entries, name) {
+  const picked = entries.filter(isTextFile), skipped = entries.length - picked.length;
+  if (picked.length < 2) { toast(`Need at least 2 text files (found ${picked.length}${skipped ? `, skipped ${skipped}` : ''})`); return; }
+  const prog = $('#upProg'); prog.classList.remove('hidden');
+  const files = [];
+  for (let k = 0; k < picked.length; k++) { files.push({ name: picked[k].path, text: await picked[k].file.text() }); prog.firstElementChild.style.width = ((k + 1) / picked.length * 80) + '%'; }
+  try {
+    const r = await api('/api/upload', { name, files });
+    prog.firstElementChild.style.width = '100%';
+    state.datasets = r.datasets; selectDataset(r.id);
+    toast(`Uploaded ${files.length} files${skipped ? ` · skipped ${skipped} non-text` : ''}`);
+    showView('docs');
+  } catch (e) { toast('Upload failed: ' + e.message); }
+  setTimeout(() => { prog.classList.add('hidden'); prog.firstElementChild.style.width = '0'; }, 600);
+}
+function fromInput(input) {
+  const list = [...input.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name }));
+  const top = list[0]?.path.includes('/') ? list[0].path.split('/')[0] : `${list.length} files`;
+  input.value = '';
+  list.forEach(e => { if (e.path.startsWith(top + '/')) e.path = e.path.slice(top.length + 1); });
+  return { list, name: top };
+}
+$('#pickDir').onchange = e => { const { list, name } = fromInput(e.target); uploadFiles(list, name); };
+$('#pickFiles').onchange = e => { const { list, name } = fromInput(e.target); uploadFiles(list, name); };
+async function walkEntry(entry, prefix, out) {
+  if (entry.isFile) { const file = await new Promise((res, rej) => entry.file(res, rej)); out.push({ file, path: prefix + file.name }); }
+  else if (entry.isDirectory) {
+    const reader = entry.createReader(); let batch;
+    do { batch = await new Promise((res, rej) => reader.readEntries(res, rej)); for (const e of batch) await walkEntry(e, prefix + entry.name + '/', out); } while (batch.length);
+  }
+}
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', async e => {
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = []; for (const it of items) await walkEntry(it, '', out);
+  let name = `${out.length} files`;
+  if (items.length === 1 && items[0].isDirectory) { name = items[0].name; out.forEach(o => o.path = o.path.slice(name.length + 1)); }
+  uploadFiles(out, name);
+});
+
+/* ---------- documents table ---------- */
+async function loadDocs() {
+  state.docsFor = state.dataset;
+  $('#docRows').innerHTML = '<tr><td colspan="5" class="muted">Loading…</td></tr>';
+  try {
+    const r = await api('/api/files?dataset=' + encodeURIComponent(state.dataset));
+    state.docs = r.files; renderDocRows();
+  } catch (e) { $('#docRows').innerHTML = `<tr><td colspan="5" class="muted">${esc(e.message)}</td></tr>`; }
+}
+function renderDocRows() {
+  if (state.docsFor !== state.dataset) return;
+  const q = $('#docSearch').value.toLowerCase();
+  const partners = {};
+  if (state.last) state.last.pairs.forEach(p => {
+    (partners[p.a] ||= []).push({ n: p.b, sim: p.sim }); (partners[p.b] ||= []).push({ n: p.a, sim: p.sim });
+  });
+  const list = state.docs.filter(d => d.name.toLowerCase().includes(q));
+  $('#docCountTxt').textContent = `${list.length} of ${state.docs.length} documents`;
+  $('#docSub').textContent = `${state.docs.length} files in ${state.datasets.find(d => d.id === state.dataset)?.name ?? 'dataset'}`;
+  const shown = list.slice(0, 500);
+  $('#docRows').innerHTML = shown.map(d => {
+    const ps = (partners[d.name] || []).sort((a, b) => b.sim - a.sim);
+    const status = !state.last ? '<span class="status grey">Not checked</span>'
+      : ps.length ? (ps[0].sim >= 50 ? '<span class="status red">Flagged</span>' : '<span class="status amber">Review</span>') : '<span class="status green">Clean</span>';
+    const match = ps.length ? `<div class="strong-cell"><b>${esc(short(ps[0].n))}</b><span>${ps[0].sim}% similar</span>${ps.length > 1 ? `<span class="more">+ ${ps.length - 1} more</span>` : ''}</div>` : '<span class="muted">No matches</span>';
+    return `<tr><td><div class="who">${avatar(d.name)}<div><b>${esc(short(d.name))}</b><span>${esc(d.name)}</span></div></div></td>
+      <td>${status}</td><td>${match}</td><td class="strong-cell"><b>${fmtBytes(d.bytes)}</b></td>
+      <td class="r"><button class="dots" data-prev="${esc(d.name)}" title="Preview">···</button></td></tr>`;
+  }).join('') + (list.length > shown.length ? `<tr><td colspan="5" class="muted">Showing first 500 — refine the search to see more.</td></tr>` : '')
+    || '<tr><td colspan="5" class="muted">No documents match.</td></tr>';
+  $$('#docRows [data-prev]').forEach(b => b.onclick = () => previewDoc(b.dataset.prev));
+}
+$('#docSearch').oninput = renderDocRows;
+async function previewDoc(name) {
+  $('#pModal').classList.add('show');
+  $('#pAv').outerHTML = avatar(name).replace('class="av"', 'class="av" id="pAv"');
+  $('#pName').textContent = short(name); $('#pMeta').textContent = 'loading…'; $('#pText').textContent = '';
+  try {
+    const d = await api(docUrl(name, true));
+    $('#pMeta').textContent = `${d.words.toLocaleString()} words · ${name}${d.truncated ? ' · preview truncated' : ''}`;
+    $('#pText').textContent = d.text; $('#pText').scrollTop = 0;
+  } catch (e) { $('#pText').textContent = e.message; }
+}
+
+syncControls();
+loadInfo();
+</script>
+</body>
+</html>
